@@ -26,7 +26,7 @@ func AllOption() ([]*Option, error) {
 	return options, err
 }
 
-func InitOptionMap() {
+func InitOptionMap(loadFromDatabase ...bool) {
 	common.OptionMapRWMutex.Lock()
 	common.OptionMap = make(map[string]string)
 
@@ -52,6 +52,16 @@ func InitOptionMap() {
 	common.OptionMap["DrawingEnabled"] = strconv.FormatBool(common.DrawingEnabled)
 	common.OptionMap["TaskEnabled"] = strconv.FormatBool(common.TaskEnabled)
 	common.OptionMap["DataExportEnabled"] = strconv.FormatBool(common.DataExportEnabled)
+	common.OptionMap["RankingsDisplayMultiplier"] = "1"
+	common.OptionMap["RankingsDisplayJitterRatio"] = "0"
+	common.OptionMap["AITranslationEnabled"] = "false"
+	common.OptionMap["AITranslationBaseURL"] = "https://api.openai.com/v1"
+	common.OptionMap["AITranslationAPIKey"] = ""
+	common.OptionMap["AITranslationModel"] = "gpt-4o-mini"
+	common.OptionMap["AITranslationCacheSeconds"] = "604800"
+	common.OptionMap["AITranslationTimeoutSeconds"] = "30"
+	common.OptionMap["AITranslationInitialWaitSeconds"] = "3"
+	common.OptionMap["AITranslationSnapshot"] = ""
 	common.OptionMap["ChannelDisableThreshold"] = strconv.FormatFloat(common.ChannelDisableThreshold, 'f', -1, 64)
 	common.OptionMap["EmailDomainRestrictionEnabled"] = strconv.FormatBool(common.EmailDomainRestrictionEnabled)
 	common.OptionMap["EmailAliasRestrictionEnabled"] = strconv.FormatBool(common.EmailAliasRestrictionEnabled)
@@ -185,7 +195,9 @@ func InitOptionMap() {
 	}
 
 	common.OptionMapRWMutex.Unlock()
-	loadOptionsFromDatabase()
+	if len(loadFromDatabase) == 0 || loadFromDatabase[0] {
+		loadOptionsFromDatabase()
+	}
 }
 
 func loadOptionsFromDatabase() {

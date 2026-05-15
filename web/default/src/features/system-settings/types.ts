@@ -39,6 +39,26 @@ export type UpdateOptionResponse = {
   message: string
 }
 
+export type GenerateAITranslationsResponse = {
+  success: boolean
+  message: string
+  data?: {
+    updated_at: number
+    stats: {
+      source_text_count: number
+      language_counts: Record<string, number>
+    }
+  }
+}
+
+export type UpdateAITranslationSettingsRequest = {
+  enabled: boolean
+  base_url: string
+  api_key?: string
+  model: string
+  timeout_seconds: number
+}
+
 export type ConfirmPaymentComplianceResponse = {
   success: boolean
   message: string
@@ -68,6 +88,13 @@ export type SiteSettings = {
   'legal.user_agreement': string
   'legal.privacy_policy': string
   HeaderNavModules: string
+  RankingsDisplayMultiplier: string
+  RankingsDisplayJitterRatio: string
+  AITranslationEnabled: boolean | string
+  AITranslationBaseURL: string
+  AITranslationAPIKey: string
+  AITranslationModel: string
+  AITranslationTimeoutSeconds: string
   SidebarModulesAdmin: string
 }
 
@@ -166,6 +193,7 @@ export type ModelSettings = {
   ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string
+  'billing_setting.video_price': string
   'tool_price_setting.prices': string
   TopupGroupRatio: string
   GroupRatio: string
@@ -209,6 +237,7 @@ export type BillingSettings = {
   ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string
+  'billing_setting.video_price': string
   'tool_price_setting.prices': string
   TopupGroupRatio: string
   GroupRatio: string

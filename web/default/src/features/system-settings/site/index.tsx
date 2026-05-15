@@ -35,6 +35,13 @@ const defaultSiteSettings: SiteSettings = {
   'legal.user_agreement': '',
   'legal.privacy_policy': '',
   HeaderNavModules: '',
+  RankingsDisplayMultiplier: '1',
+  RankingsDisplayJitterRatio: '0',
+  AITranslationEnabled: false,
+  AITranslationBaseURL: 'https://api.openai.com/v1',
+  AITranslationAPIKey: '',
+  AITranslationModel: 'gpt-4o-mini',
+  AITranslationTimeoutSeconds: '30',
   SidebarModulesAdmin: '',
 }
 

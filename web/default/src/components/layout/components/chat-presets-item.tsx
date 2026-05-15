@@ -18,41 +18,28 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo, useCallback, useRef, useState } from 'react'
 import { Link, useLocation } from '@tanstack/react-router'
-import { ExternalLink, Loader2, ChevronRight } from 'lucide-react'
+import { ExternalLink, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { fetchActiveChatKey } from '@/features/chat/hooks/use-active-chat-key'
+import { ChatKeySelectSheet } from '@/features/chat/components/chat-key-select-sheet'
+import {
+  fetchChatKeyOptions,
+  fetchChatKeySecret,
+} from '@/features/chat/hooks/use-active-chat-key'
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import {
   chatLinkRequiresApiKey,
   resolveChatUrl,
   type ChatPreset,
 } from '@/features/chat/lib/chat-links'
+import type { ApiKey } from '@/features/keys/types'
 import { normalizeHref } from '../lib/url-utils'
-import type { NavChatPresets } from '../types'
 
-/**
- * Sub-menu item for a single chat preset
- */
 function ChatMenuItem({
   preset,
   active,
@@ -68,8 +55,9 @@ function ChatMenuItem({
 }) {
   if (preset.type === 'web') {
     return (
-      <SidebarMenuSubItem>
-        <SidebarMenuSubButton
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          tooltip={preset.name}
           isActive={active}
           render={
             <Link
@@ -80,14 +68,15 @@ function ChatMenuItem({
           }
         >
           <span>{preset.name}</span>
-        </SidebarMenuSubButton>
-      </SidebarMenuSubItem>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
     )
   }
 
   return (
-    <SidebarMenuSubItem>
-      <SidebarMenuSubButton
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={preset.name}
         onClick={() => {
           if (!loading) void onOpen(preset)
         }}
@@ -101,59 +90,22 @@ function ChatMenuItem({
         ) : (
           <ExternalLink className='h-4 w-4' />
         )}
-      </SidebarMenuSubButton>
-    </SidebarMenuSubItem>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   )
 }
 
-/**
- * Dropdown menu item for a single chat preset
- */
-function DropdownPresetItem({
-  preset,
-  loading,
-  onOpen,
-}: {
-  preset: ChatPreset
-  loading: boolean
-  onOpen: (preset: ChatPreset) => void | Promise<void>
-}) {
-  if (preset.type === 'web') {
-    return (
-      <DropdownMenuItem
-        render={<Link to='/chat/$chatId' params={{ chatId: preset.id }} />}
-      >
-        {preset.name}
-      </DropdownMenuItem>
-    )
-  }
-
-  return (
-    <DropdownMenuItem
-      disabled={loading}
-      onClick={() => {
-        if (!loading) void onOpen(preset)
-      }}
-    >
-      {preset.name}
-      {loading ? (
-        <Loader2 className='ml-auto h-4 w-4 animate-spin opacity-70' />
-      ) : (
-        <ExternalLink className='ml-auto h-4 w-4 opacity-70' />
-      )}
-    </DropdownMenuItem>
-  )
-}
-
-/**
- * Dynamic chat presets navigation item
- */
-export function ChatPresetsItem({ item }: { item: NavChatPresets }) {
+export function ChatPresetsItem() {
   const { t } = useTranslation()
   const { chatPresets, serverAddress } = useChatPresets()
-  const { state, isMobile, setOpenMobile } = useSidebar()
+  const { setOpenMobile } = useSidebar()
   const href = useLocation({ select: (location) => location.href })
   const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null)
+  const [selectingPreset, setSelectingPreset] = useState<ChatPreset | null>(
+    null
+  )
+  const [availableKeys, setAvailableKeys] = useState<ApiKey[]>([])
+  const [pendingKeyId, setPendingKeyId] = useState<number | null>(null)
   const loadingPresetIdRef = useRef<string | null>(null)
 
   const visiblePresets = useMemo(
@@ -161,41 +113,11 @@ export function ChatPresetsItem({ item }: { item: NavChatPresets }) {
     [chatPresets]
   )
 
-  const handleOpenExternal = useCallback(
-    async (preset: ChatPreset) => {
-      if (preset.type === 'web') return
-
-      const needsKey = chatLinkRequiresApiKey(preset.url)
-      let activeKey: string | undefined
-
-      if (needsKey && loadingPresetIdRef.current) {
-        toast.info(t('Preparing your chat link, please try again in a moment.'))
-        return
-      }
-
-      if (needsKey) {
-        loadingPresetIdRef.current = preset.id
-        setLoadingPresetId(preset.id)
-        try {
-          activeKey = await fetchActiveChatKey()
-        } catch (error) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : t(
-                  'Unable to prepare chat link. Please ensure you have an enabled API key.'
-                )
-          toast.error(message)
-          return
-        } finally {
-          loadingPresetIdRef.current = null
-          setLoadingPresetId(null)
-        }
-      }
-
+  const openExternalPreset = useCallback(
+    (preset: ChatPreset, activeKey?: string) => {
       const url = resolveChatUrl({
         template: preset.url,
-        apiKey: needsKey ? activeKey : undefined,
+        apiKey: activeKey,
         serverAddress,
       })
 
@@ -212,69 +134,108 @@ export function ChatPresetsItem({ item }: { item: NavChatPresets }) {
     [serverAddress, setOpenMobile, t]
   )
 
+  const handleSelectExternalKey = useCallback(
+    async (apiKey: ApiKey) => {
+      if (!selectingPreset || pendingKeyId) return
+
+      setPendingKeyId(apiKey.id)
+      try {
+        const secret = await fetchChatKeySecret(apiKey)
+        setSelectingPreset(null)
+        openExternalPreset(selectingPreset, secret)
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : t(
+                'Unable to prepare chat link. Please ensure you have an enabled API key.'
+              )
+        toast.error(message)
+      } finally {
+        setPendingKeyId(null)
+      }
+    },
+    [openExternalPreset, pendingKeyId, selectingPreset, t]
+  )
+
+  const handleOpenExternal = useCallback(
+    async (preset: ChatPreset) => {
+      if (preset.type === 'web') return
+
+      const needsKey = chatLinkRequiresApiKey(preset.url)
+
+      if (!needsKey) {
+        openExternalPreset(preset)
+        return
+      }
+
+      if (loadingPresetIdRef.current) {
+        toast.info(t('Preparing your chat link, please try again in a moment.'))
+        return
+      }
+
+      loadingPresetIdRef.current = preset.id
+      setLoadingPresetId(preset.id)
+      try {
+        const enabledKeys = await fetchChatKeyOptions()
+
+        if (enabledKeys.length === 0) {
+          toast.error(t('No enabled tokens available'))
+          return
+        }
+
+        if (enabledKeys.length === 1) {
+          const activeKey = await fetchChatKeySecret(enabledKeys[0])
+          openExternalPreset(preset, activeKey)
+          return
+        }
+
+        setAvailableKeys(enabledKeys)
+        setSelectingPreset(preset)
+        setOpenMobile(false)
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : t(
+                'Unable to prepare chat link. Please ensure you have an enabled API key.'
+              )
+        toast.error(message)
+      } finally {
+        loadingPresetIdRef.current = null
+        setLoadingPresetId(null)
+      }
+    },
+    [openExternalPreset, setOpenMobile, t]
+  )
+
   const normalizedHref = normalizeHref(href)
 
-  // Don't render if no visible presets
   if (visiblePresets.length === 0) {
     return null
   }
 
-  // Collapsed state on non-mobile - render dropdown menu
-  if (state === 'collapsed' && !isMobile) {
-    return (
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<SidebarMenuButton tooltip={item.title} />}
-          >
-            {item.icon && <item.icon className='h-4 w-4' />}
-            <span>{item.title}</span>
-            <ChevronRight className='ms-auto h-4 w-4 opacity-70' />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='start'>
-            {visiblePresets.map((preset) => (
-              <DropdownPresetItem
-                key={preset.id}
-                preset={preset}
-                loading={loadingPresetId === preset.id}
-                onOpen={handleOpenExternal}
-              />
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    )
-  }
-
-  // Expanded state - render collapsible menu
   return (
-    <Collapsible
-      defaultOpen={normalizedHref.startsWith('/chat')}
-      className='group/collapsible'
-      render={<SidebarMenuItem />}
-    >
-      <CollapsibleTrigger
-        className='group/collapsible-trigger'
-        render={<SidebarMenuButton />}
-      >
-        {item.icon && <item.icon />}
-        <span>{item.title}</span>
-        <ChevronRight className='ms-auto transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
-      </CollapsibleTrigger>
-      <CollapsibleContent className='CollapsibleContent'>
-        <SidebarMenuSub>
-          {visiblePresets.map((preset) => (
-            <ChatMenuItem
-              key={preset.id}
-              preset={preset}
-              active={normalizedHref === `/chat/${preset.id}`}
-              loading={loadingPresetId === preset.id}
-              onOpen={handleOpenExternal}
-              onNavigate={() => setOpenMobile(false)}
-            />
-          ))}
-        </SidebarMenuSub>
-      </CollapsibleContent>
-    </Collapsible>
+    <>
+      {visiblePresets.map((preset) => (
+        <ChatMenuItem
+          key={preset.id}
+          preset={preset}
+          active={normalizedHref === `/chat/${preset.id}`}
+          loading={loadingPresetId === preset.id}
+          onOpen={handleOpenExternal}
+          onNavigate={() => setOpenMobile(false)}
+        />
+      ))}
+      <ChatKeySelectSheet
+        open={Boolean(selectingPreset)}
+        apiKeys={availableKeys}
+        pendingKeyId={pendingKeyId}
+        onOpenChange={(open) => {
+          if (!open) setSelectingPreset(null)
+        }}
+        onSelect={handleSelectExternalKey}
+      />
+    </>
   )
 }
