@@ -60,7 +60,7 @@ func Distribute() func(c *gin.Context) {
 				return
 			}
 			if !service.IsChannelTypeAllowed(channel.Type, allowedChannelTypes) {
-				abortWithOpenAiMessage(c, http.StatusForbidden, "channel type is not allowed for this route")
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorChannelTypeNotAllowed))
 				return
 			}
 		} else {

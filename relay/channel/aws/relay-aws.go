@@ -173,6 +173,10 @@ func doAwsClientRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor,
 func CountClaudeTokens(c *gin.Context, info *relaycommon.RelayInfo, requestBody io.Reader) (int, *types.NewAPIError) {
 	awsReq, awsCli, err := buildAwsCountTokensInput(c, info, requestBody)
 	if err != nil {
+		var newAPIError *types.NewAPIError
+		if errors.As(err, &newAPIError) {
+			return 0, newAPIError
+		}
 		return 0, types.NewErrorWithStatusCode(err, types.ErrorCodeBadRequestBody, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 
@@ -193,7 +197,7 @@ func CountClaudeTokens(c *gin.Context, info *relaycommon.RelayInfo, requestBody 
 func buildAwsCountTokensInput(c *gin.Context, info *relaycommon.RelayInfo, requestBody io.Reader) (*bedrockruntime.CountTokensInput, *bedrockruntime.Client, error) {
 	awsCli, err := newAwsClient(c, info)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, types.NewError(err, types.ErrorCodeChannelAwsClientError)
 	}
 
 	awsModelId := getAwsModelID(info.UpstreamModelName)
@@ -208,7 +212,7 @@ func buildAwsCountTokensInput(c *gin.Context, info *relaycommon.RelayInfo, reque
 	requestHeader := http.Header{}
 	adaptor := &Adaptor{}
 	if err := adaptor.SetupRequestHeader(c, &requestHeader, info); err != nil {
-		return nil, nil, err
+		return nil, nil, types.NewError(err, types.ErrorCodeChannelAwsClientError)
 	}
 	headerOverride, err := channel.ResolveHeaderOverride(info, c)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/types"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	bedrockruntimeTypes "github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
 	"github.com/gin-gonic/gin"
@@ -107,4 +108,28 @@ func TestBuildAwsCountTokensInputRejectsNonClaudeModel(t *testing.T) {
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "only supports Claude")
+}
+
+func TestCountClaudeTokensPreservesAwsClientError(t *testing.T) {
+	t.Parallel()
+
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages/count_tokens", nil)
+
+	info := &relaycommon.RelayInfo{
+		OriginModelName: "claude-3-5-sonnet-20240620",
+		ChannelMeta: &relaycommon.ChannelMeta{
+			ApiKey:            "invalid-secret",
+			UpstreamModelName: "claude-3-5-sonnet-20240620",
+		},
+	}
+
+	_, err := CountClaudeTokens(ctx, info, bytes.NewBufferString(`{"model":"claude-3-5-sonnet-20240620","messages":[{"role":"user","content":"hello"}]}`))
+
+	require.NotNil(t, err)
+	require.Equal(t, types.ErrorCodeChannelAwsClientError, err.GetErrorCode())
+	require.False(t, types.IsSkipRetryError(err))
+	require.Equal(t, http.StatusInternalServerError, err.StatusCode)
 }
