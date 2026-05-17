@@ -170,6 +170,78 @@ func doAwsClientRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor,
 	}
 }
 
+func CountClaudeTokens(c *gin.Context, info *relaycommon.RelayInfo, requestBody io.Reader) (int, *types.NewAPIError) {
+	awsReq, awsCli, err := buildAwsCountTokensInput(c, info, requestBody)
+	if err != nil {
+		return 0, types.NewErrorWithStatusCode(err, types.ErrorCodeBadRequestBody, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+	}
+
+	ctx, cancel := newAwsInvokeContext()
+	defer cancel()
+
+	awsResp, err := awsCli.CountTokens(ctx, awsReq)
+	if err != nil {
+		statusCode := getAwsErrorStatusCode(err)
+		return 0, types.NewOpenAIError(errors.Wrap(err, "CountTokens"), types.ErrorCodeAwsInvokeError, statusCode)
+	}
+	if awsResp == nil || awsResp.InputTokens == nil {
+		return 0, types.NewErrorWithStatusCode(errors.New("empty CountTokens response"), types.ErrorCodeBadResponseBody, http.StatusInternalServerError)
+	}
+	return int(*awsResp.InputTokens), nil
+}
+
+func buildAwsCountTokensInput(c *gin.Context, info *relaycommon.RelayInfo, requestBody io.Reader) (*bedrockruntime.CountTokensInput, *bedrockruntime.Client, error) {
+	awsCli, err := newAwsClient(c, info)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	awsModelId := getAwsModelID(info.UpstreamModelName)
+	awsRegionPrefix := getAwsRegionPrefix(awsCli.Options().Region)
+	if awsModelCanCrossRegion(awsModelId, awsRegionPrefix) {
+		awsModelId = awsModelCrossRegion(awsModelId, awsRegionPrefix)
+	}
+	if !isAwsClaudeModel(awsModelId) {
+		return nil, nil, fmt.Errorf("AWS Bedrock count_tokens only supports Claude models, got %s", info.UpstreamModelName)
+	}
+
+	requestHeader := http.Header{}
+	adaptor := &Adaptor{}
+	if err := adaptor.SetupRequestHeader(c, &requestHeader, info); err != nil {
+		return nil, nil, err
+	}
+	headerOverride, err := channel.ResolveHeaderOverride(info, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	for key, value := range headerOverride {
+		requestHeader.Set(key, value)
+	}
+
+	awsClaudeReq, err := formatRequest(requestBody, requestHeader)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "format aws count_tokens request fail")
+	}
+	body, err := buildAwsRequestBody(c, info, awsClaudeReq)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "marshal aws count_tokens request fail")
+	}
+
+	return &bedrockruntime.CountTokensInput{
+		ModelId: aws.String(awsModelId),
+		Input: &bedrockruntimeTypes.CountTokensInputMemberInvokeModel{
+			Value: bedrockruntimeTypes.InvokeModelTokensRequest{
+				Body: body,
+			},
+		},
+	}, awsCli, nil
+}
+
+func isAwsClaudeModel(modelId string) bool {
+	modelId = strings.ToLower(modelId)
+	return strings.Contains(modelId, "claude") && !isNovaModel(modelId)
+}
+
 // buildAwsRequestBody prepares the payload for AWS requests, applying passthrough rules when enabled.
 func buildAwsRequestBody(c *gin.Context, info *relaycommon.RelayInfo, awsClaudeReq any) ([]byte, error) {
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || info.ChannelSetting.PassThroughBodyEnabled {
