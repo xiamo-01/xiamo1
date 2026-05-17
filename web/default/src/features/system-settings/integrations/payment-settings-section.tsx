@@ -114,12 +114,14 @@ const paymentSchema = z.object({
       })
     }
   }),
+  StripeEnabled: z.boolean(),
   StripeApiSecret: z.string(),
   StripeWebhookSecret: z.string(),
   StripePriceId: z.string(),
   StripeUnitPrice: z.coerce.number().min(0),
   StripeMinTopUp: z.coerce.number().min(0),
   StripePromotionCodesEnabled: z.boolean(),
+  CreemEnabled: z.boolean(),
   CreemApiKey: z.string(),
   CreemWebhookSecret: z.string(),
   CreemTestMode: z.boolean(),
@@ -389,6 +391,7 @@ export function PaymentSettingsSection({
   const saveStripeSettings = async () => {
     const values = form.getValues()
     const sanitized = {
+      StripeEnabled: values.StripeEnabled as boolean,
       StripeApiSecret: values.StripeApiSecret.trim(),
       StripeWebhookSecret: values.StripeWebhookSecret.trim(),
       StripePriceId: values.StripePriceId.trim(),
@@ -399,6 +402,7 @@ export function PaymentSettingsSection({
     }
 
     const initial = {
+      StripeEnabled: initialRef.current.StripeEnabled,
       StripeApiSecret: initialRef.current.StripeApiSecret.trim(),
       StripeWebhookSecret: initialRef.current.StripeWebhookSecret.trim(),
       StripePriceId: initialRef.current.StripePriceId.trim(),
@@ -409,6 +413,10 @@ export function PaymentSettingsSection({
     }
 
     const updates: Array<{ key: string; value: string | number | boolean }> = []
+
+    if (sanitized.StripeEnabled !== initial.StripeEnabled) {
+      updates.push({ key: 'StripeEnabled', value: sanitized.StripeEnabled })
+    }
 
     if (
       sanitized.StripeApiSecret &&
@@ -461,6 +469,7 @@ export function PaymentSettingsSection({
   const saveCreemSettings = async () => {
     const values = form.getValues()
     const sanitized = {
+      CreemEnabled: values.CreemEnabled as boolean,
       CreemApiKey: values.CreemApiKey.trim(),
       CreemWebhookSecret: values.CreemWebhookSecret.trim(),
       CreemTestMode: values.CreemTestMode as boolean,
@@ -468,6 +477,7 @@ export function PaymentSettingsSection({
     }
 
     const initial = {
+      CreemEnabled: initialRef.current.CreemEnabled,
       CreemApiKey: initialRef.current.CreemApiKey.trim(),
       CreemWebhookSecret: initialRef.current.CreemWebhookSecret.trim(),
       CreemTestMode: initialRef.current.CreemTestMode,
@@ -475,6 +485,10 @@ export function PaymentSettingsSection({
     }
 
     const updates: Array<{ key: string; value: string | boolean }> = []
+
+    if (sanitized.CreemEnabled !== initial.CreemEnabled) {
+      updates.push({ key: 'CreemEnabled', value: sanitized.CreemEnabled })
+    }
 
     if (
       sanitized.CreemApiKey &&
@@ -1134,6 +1148,31 @@ export function PaymentSettingsSection({
               </ul>
             </div>
 
+            <FormField
+              control={form.control}
+              name='StripeEnabled'
+              render={({ field }) => (
+                <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
+                  <div className='space-y-0.5'>
+                    <FormLabel className='text-base'>
+                      {t('Enable Stripe gateway')}
+                    </FormLabel>
+                    <FormDescription>
+                      {t(
+                        'When off, Stripe is hidden from the recharge page even if API keys are set'
+                      )}
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
             <div className='grid gap-6 md:grid-cols-3'>
               <FormField
                 control={form.control}
@@ -1319,6 +1358,31 @@ export function PaymentSettingsSection({
                 <li>{t('Configure in your Creem dashboard')}</li>
               </ul>
             </div>
+
+            <FormField
+              control={form.control}
+              name='CreemEnabled'
+              render={({ field }) => (
+                <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
+                  <div className='space-y-0.5'>
+                    <FormLabel className='text-base'>
+                      {t('Enable Creem gateway')}
+                    </FormLabel>
+                    <FormDescription>
+                      {t(
+                        'When off, Creem is hidden from the recharge page even if API keys are set'
+                      )}
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
 
             <div className='grid gap-6 md:grid-cols-2'>
               <FormField
