@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { CreditCard, Landmark } from 'lucide-react'
 import { SiAlipay, SiWechat, SiStripe } from 'react-icons/si'
 import { PAYMENT_TYPES, PAYMENT_ICON_COLORS } from '../constants'
@@ -27,6 +27,23 @@ import { PAYMENT_TYPES, PAYMENT_ICON_COLORS } from '../constants'
 
 const HAS_LOCATION =
   typeof globalThis !== 'undefined' && 'location' in globalThis
+const WAFFO_PANCAKE_LOGO = '/waffo-pancake-logo.svg'
+const WAFFO_PANCAKE_ICON_BOX_STYLE: CSSProperties = {
+  display: 'inline-flex',
+  width: 18,
+  height: 18,
+  overflow: 'hidden',
+  alignItems: 'center',
+  justifyContent: 'flex-start',
+  flex: '0 0 18px',
+}
+const WAFFO_PANCAKE_ICON_IMAGE_STYLE: CSSProperties = {
+  display: 'block',
+  height: 22,
+  width: 'auto',
+  maxWidth: 'none',
+  transform: 'translateY(-2px)',
+}
 
 /**
  * Resolves a backend-provided image URL to http(s) only. Rejects javascript:,
@@ -122,10 +139,17 @@ export function getPaymentIcon(
       )
     case PAYMENT_TYPES.WAFFO_PANCAKE:
       return (
-        <CreditCard
+        <span
           className={className}
-          style={{ color: PAYMENT_ICON_COLORS[PAYMENT_TYPES.WAFFO_PANCAKE] }}
-        />
+          style={WAFFO_PANCAKE_ICON_BOX_STYLE}
+          aria-hidden='true'
+        >
+          <img
+            src={WAFFO_PANCAKE_LOGO}
+            alt=''
+            style={WAFFO_PANCAKE_ICON_IMAGE_STYLE}
+          />
+        </span>
       )
     default:
       return <CreditCard className={className} />
